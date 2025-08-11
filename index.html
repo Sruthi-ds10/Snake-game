@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Friends Snake 🐍 — Central Perk Edition (PWA)</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#071219">
+<style>
+  :root{ --bg:#0b0f14; --accent:#f7f7f7; --muted:#9aa6b2; --dot1:#f15b40; --dot2:#ffd166; --dot3:#06d6a0; --coffee:#8b5a2b; --muffin:#f7b7c4; }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;}
+  body{background:linear-gradient(180deg,#07111a 0%,#0b0f14 60%);color:var(--accent);display:flex;align-items:center;justify-content:center;padding:18px;}
+  .container{width:100%;max-width:980px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:16px;box-shadow:0 6px 30px rgba(2,6,23,0.6);display:grid;grid-template-columns:1fr 360px;gap:16px;}
+  .logo{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;}
+  .friends-title{font-weight:700;letter-spacing:6px;font-size:28px;display:flex;align-items:center;gap:8px;}
+  .friends-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin:0 2px;}
+  .muted{color:var(--muted);font-weight:500;font-size:13px;}
+  .game-area{position:relative;background:radial-gradient(circle at 20% 10%, rgba(255,255,255,0.02), transparent 8%),#081018;border-radius:10px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:580px;}
+  canvas{background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(255,255,255,0.02));border-radius:8px;box-shadow:inset 0 2px 12px rgba(0,0,0,0.6);}
+  .panel{background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(255,255,255,0.02));border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;min-height:580px;}
+  .score{background:rgba(255,255,255,0.02);border-radius:8px;padding:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+  .controls{display:flex;flex-direction:column;gap:8px;padding:8px;background:rgba(255,255,255,0.01);border-radius:6px;}
+  .btn{background:transparent;border:1px solid rgba(255,255,255,0.06); color:var(--accent); padding:8px 12px;border-radius:8px; cursor:pointer; font-weight:600;}
+  .small{font-size:13px;padding:6px 10px;}
+  .list{background:rgba(255,255,255,0.01); padding:10px;border-radius:8px; font-size:14px;}
+  .power-indicator{display:flex;gap:8px;align-items:center;}
+  .pill{padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.02);font-weight:600;}
+  .overlay{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none;}
+  .overlay-inner{background:rgba(2,6,23,0.9); padding:28px; border-radius:12px; text-align:center; pointer-events:auto;}
+  .char-badge{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#081018;}
+  @media (max-width:920px){ .container{grid-template-columns:1fr;padding:12px;} .panel{order:2} .game-area{order:1} canvas{max-width:100%;} }
+  .power-icon{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;font-weight:700;color:#081018;}
+</style>
+</head>
+<body>
+  <div class="container" id="app">
+    <div class="logo">
+      <div class="friends-title" aria-hidden="true">
+        <span>F</span><span class="friends-dot" style="background:var(--dot1)"></span>
+        <span>R</span><span class="friends-dot" style="background:var(--dot2)"></span>
+        <span>I</span><span class="friends-dot" style="background:var(--dot3)"></span>
+        <span>E</span><span class="friends-dot" style="background:var(--dot1)"></span>
+        <span>N</span><span class="friends-dot" style="background:var(--dot2)"></span>
+        <span>D</span><span class="friends-dot" style="background:var(--dot3)"></span>
+        <span>S</span>
+      </div>
+      <div class="muted">Central Perk — Snake Edition</div>
+    </div>
+    <div class="game-area">
+      <canvas id="gameCanvas" width="640" height="640" style="touch-action:none"></canvas>
+      <div id="overlay" class="overlay" style="display:none">
+        <div class="overlay-inner">
+          <h2 id="overlayTitle" style="margin:0 0 8px 0;">Game Over</h2>
+          <div id="overlayMsg" class="muted" style="margin-bottom:12px">Score: 0</div>
+          <div style="display:flex;gap:8px;justify-content:center;">
+            <button id="restartBtn" class="btn">Play again</button>
+            <button id="shareBtn" class="btn small">Save Score</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="score">
+        <div>
+          <div style="font-size:12px; color:var(--muted)">SCORE</div>
+          <div id="scoreValue" style="font-size:20px">0</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:12px;color:var(--muted)">LEVEL</div>
+          <div id="levelValue" style="font-size:20px">1</div>
+        </div>
+      </div>
+      <div class="list">
+        <div style="font-weight:700; margin-bottom:8px">Who are you chasing?</div>
+        <div style="display:flex;flex-wrap:wrap; gap:8px;">
+          <div class="character" title="Rachel"><div class="char-badge" style="background:#ffd166">R</div><div class="muted">Rachel</div></div>
+          <div class="character" title="Ross"><div class="char-badge" style="background:#06d6a0">R</div><div class="muted">Ross</div></div>
+          <div class="character" title="Monica"><div class="char-badge" style="background:#f15b40">M</div><div class="muted">Monica</div></div>
+          <div class="character" title="Chandler"><div class="char-badge" style="background:#b3c1ff">C</div><div class="muted">Chandler</div></div>
+          <div class="character" title="Joey"><div class="char-badge" style="background:#ffb6c1">J</div><div class="muted">Joey</div></div>
+          <div class="character" title="Phoebe"><div class="char-badge" style="background:#c7f9cc">P</div><div class="muted">Phoebe</div></div>
+        </div>
+      </div>
+      <div class="controls">
+        <div style="display:flex; gap:8px;">
+          <button id="startBtn" class="btn">Start</button>
+          <button id="pauseBtn" class="btn small">Pause</button>
+          <button id="muteBtn" class="btn small">Mute</button>
+        </div>
+        <div class="muted">Controls: <strong>Arrow keys / WASD</strong>. Swipe on mobile.</div>
+      </div>
+      <div class="list">
+        <div style="font-weight:700;margin-bottom:8px">Active Power-ups</div>
+        <div id="powerList" style="display:flex;gap:8px;flex-wrap:wrap;"><div class="pill muted">None</div></div>
+      </div>
+      <div class="list">
+        <div style="font-weight:700;margin-bottom:8px">Legend</div>
+        <div style="display:flex;flex-direction:column;gap:6px;color:var(--muted)">
+          <div>🟤 Table = obstacle (game over if hit)</div>
+          <div><span class="power-icon" style="background:var(--coffee)">☕</span> Coffee = slow for 8s</div>
+          <div><span class="power-icon" style="background:var(--muffin)">🧁</span> Muffin = double points for 8s</div>
+        </div>
+      </div>
+      <div style="margin-top:auto; display:flex; gap:8px; justify-content:space-between; align-items:center;">
+        <div class="muted small">Made for you — Friends theme</div>
+        <div style="text-align:right"><div class="muted small">v1.1-pwa</div></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* Embedded upgraded Friends Snake (PWA build)
+   Note: icons are included in /icons and service worker caches index + manifest + icons.
+   The game logic is the same upgraded version (music via WebAudio, obstacles, power-ups).
+*/
+(() => {
+  const TILE_COUNT = 20, CANVAS_PX = 640, BASE_SPEED = 6, MAX_SPEED = 20, SPEED_INCREMENT_SCORE = 3;
+  const OBSTACLE_COUNT_BASE = 5, POWER_DURATION = 8*1000, POWER_SPAWN_INTERVAL = 15000, POWER_LIFESPAN = 10000;
+  const POWER_TYPES = ['coffee','muffin'], GRID_SIZE = CANVAS_PX / TILE_COUNT;
+  const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d', { alpha: false });
+  const scoreEl = document.getElementById('scoreValue'), levelEl = document.getElementById('levelValue');
+  const overlay = document.getElementById('overlay'), overlayTitle = document.getElementById('overlayTitle'), overlayMsg = document.getElementById('overlayMsg');
+  const restartBtn = document.getElementById('restartBtn'), startBtn = document.getElementById('startBtn'), pauseBtn = document.getElementById('pauseBtn'), muteBtn = document.getElementById('muteBtn');
+  const powerList = document.getElementById('powerList');
+
+  let snake, dir, food, score, level, speed, running=false, lastTick=0, accumulator=0, obstacles=[], powerUps=[], activePowers={}, powerSpawnerTimer=null, mute=false;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const audioCtx = AudioCtx ? new AudioCtx() : null;
+  let musicNode = null;
+
+  function sfxBeep(freq=880,dur=0.06,vol=0.06){
+    if(!audioCtx || mute) return;
+    const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+    o.type='sine'; o.frequency.value=freq; g.gain.value=vol; o.connect(g); g.connect(audioCtx.destination);
+    o.start(); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur); o.stop(audioCtx.currentTime + dur + 0.02);
+  }
+
+  function startMusic(){
+    if(!audioCtx || mute) return;
+    if(musicNode) return;
+    const freqs = [220,277.18,329.63];
+    const oscs = freqs.map(f => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type='sine'; o.frequency.value=f; g.gain.value=0.0; o.connect(g); g.connect(audioCtx.destination); o.start();
+      return {o,g};
+    });
+    const loop = () => {
+      const t0 = audioCtx.currentTime;
+      const steps = [0,1,2,1];
+      for(let i=0;i<steps.length;i++){
+        const idx = steps[i]; const st = t0 + i * 0.6;
+        oscs.forEach((obj,j)=>{
+          const target = (j===idx) ? 0.14 : 0.02;
+          obj.g.gain.cancelScheduledValues(st); obj.g.gain.setValueAtTime(obj.g.gain.value, st);
+          obj.g.gain.linearRampToValueAtTime(target, st + 0.32);
+        });
+      }
+      musicNode = setTimeout(loop, Math.floor(0.6*4*1000)-20);
+    };
+    loop(); musicNode = {oscs, timer: musicNode};
+  }
+  function stopMusic(){ if(!audioCtx || !musicNode) return; if(musicNode.oscs){ musicNode.oscs.forEach(({o})=>{ try{o.stop();}catch(e){} }); musicNode.oscs=null;} if(musicNode.timer){ clearTimeout(musicNode.timer); musicNode.timer=null;} musicNode=null; }
+
+  function randCell(){ return { x: Math.floor(Math.random()*TILE_COUNT), y: Math.floor(Math.random()*TILE_COUNT) }; }
+  function cellsEqual(a,b){ return a.x===b.x && a.y===b.y; }
+  function pickEmptyCell(avoid=[]){
+    let tries=0;
+    while(tries++<5000){
+      const c = randCell();
+      if(avoid.some(a=>a.x===c.x&&a.y===c.y)) continue;
+      if(snake.some(s=>s.x===c.x&&s.y===c.y)) continue;
+      if(obstacles.some(o=>o.x===c.x&&o.y===c.y)) continue;
+      if(powerUps.some(p=>p.x===c.x&&p.y===c.y)) continue;
+      return c;
+    }
+    for(let y=0;y<TILE_COUNT;y++){ for(let x=0;x<TILE_COUNT;x++){
+      const c={x,y};
+      if(avoid.some(a=>a.x===c.x&&a.y===c.y)) continue;
+      if(snake.some(s=>s.x===c.x&&s.y===c.y)) continue;
+      if(obstacles.some(o=>o.x===c.x&&o.y===c.y)) continue;
+      if(powerUps.some(p=>p.x===c.x&&p.y===c.y)) continue;
+      return c;
+    }}
+    return {x:0,y:0};
+  }
+
+  function generateObstacles(count){
+    const list=[]; let tries=0;
+    while(list.length < count && tries < 5000){ tries++; const p = randCell();
+      if(Math.abs(p.x - TILE_COUNT/2) < 2 && Math.abs(p.y - TILE_COUNT/2) < 2) continue;
+      if(list.some(o => cellsEqual(o,p))) continue; list.push(p);
+    }
+    return list;
+  }
+
+  function initGame(){
+    snake = [{x: Math.floor(TILE_COUNT/2), y: Math.floor(TILE_COUNT/2)}, {x: Math.floor(TILE_COUNT/2)-1, y: Math.floor(TILE_COUNT/2)}];
+    dir = {x:1,y:0}; score=0; level=1; speed=BASE_SPEED; obstacles = generateObstacles(OBSTACLE_COUNT_BASE); powerUps=[]; activePowers={};
+    spawnFood(); updateUI(); hideOverlay();
+  }
+
+  function spawnFood(){
+    const CH = [{initial:'R',col:'#ffd166'},{initial:'R',col:'#06d6a0'},{initial:'M',col:'#f15b40'},{initial:'C',col:'#b3c1ff'},{initial:'J',col:'#ffb6c1'},{initial:'P',col:'#c7f9cc'}];
+    const c = pickEmptyCell([]); const ch = CH[Math.floor(Math.random()*CH.length)]; food = {...c, char: ch.initial, color: ch.col};
+  }
+
+  function spawnPowerUp(){
+    const type = POWER_TYPES[Math.floor(Math.random()*POWER_TYPES.length)]; const pos = pickEmptyCell([]); const expiresAt = Date.now() + POWER_LIFESPAN;
+    powerUps.push({...pos, type, expiresAt});
+    setTimeout(()=>{ powerUps = powerUps.filter(p => !(p.x===pos.x && p.y===pos.y)); }, POWER_LIFESPAN+50);
+    scheduleNextPowerSpawn();
+  }
+  function scheduleNextPowerSpawn(){ if(powerSpawnerTimer) clearTimeout(powerSpawnerTimer); powerSpawnerTimer = setTimeout(spawnPowerUp, POWER_SPAWN_INTERVAL + Math.random()*6000); }
+
+  function applyPower(type){ const now = Date.now(); activePowers[type] = now + POWER_DURATION; updatePowerUI(); }
+
+  function updatePowerUI(){ powerList.innerHTML=''; const now = Date.now(); const active = Object.keys(activePowers).filter(k => activePowers[k] > now);
+    if(active.length===0){ powerList.innerHTML = '<div class="pill muted">None</div>'; return; }
+    active.forEach(k => { const remaining = Math.max(0, Math.round((activePowers[k]-now)/1000)); const el = document.createElement('div'); el.className='pill'; if(k==='coffee'){ el.innerHTML = `<span class="power-icon" style="background:var(--coffee)">☕</span>&nbsp;Slow ${remaining}s`; } else if(k==='muffin'){ el.innerHTML = `<span class="power-icon" style="background:var(--muffin)">🧁</span>&nbsp;Double ${remaining}s`; } powerList.appendChild(el); });
+  }
+
+  function step(){
+    const now = Date.now(); const coffeeActive = activePowers.coffee && activePowers.coffee > now; const muffinActive = activePowers.muffin && activePowers.muffin > now;
+    const effSpeed = coffeeActive ? Math.max(2, Math.floor(speed * 0.6)) : speed;
+    const head = {...snake[0]}; head.x += dir.x; head.y += dir.y;
+    if(head.x < 0 || head.x >= TILE_COUNT || head.y < 0 || head.y >= TILE_COUNT) return gameOver();
+    if(obstacles.some(o => o.x===head.x && o.y===head.y)) return gameOver();
+    if(snake.some((s, idx) => idx>0 && s.x===head.x && s.y===head.y)) return gameOver();
+    snake.unshift(head);
+    if(head.x === food.x && head.y === food.y){
+      const points = muffinActive ? 2 : 1; score += points; sfxBeep(880,0.05,0.06); spawnFood();
+      if(score % SPEED_INCREMENT_SCORE === 0){ speed = Math.min(MAX_SPEED, speed + 1); level = Math.floor((speed - BASE_SPEED) / 1) + 1; if(Math.random() < 0.5){ obstacles.push(pickEmptyCell([])); } }
+      updateUI();
+    } else {
+      const pickedPowerIndex = powerUps.findIndex(p => p.x===head.x && p.y===head.y);
+      if(pickedPowerIndex !== -1){ const pu = powerUps[pickedPowerIndex]; applyPower(pu.type); powerUps.splice(pickedPowerIndex,1); sfxBeep(1200,0.04,0.06); } else { snake.pop(); }
+    }
+    Object.keys(activePowers).forEach(k => { if(activePowers[k] <= now) delete activePowers[k]; });
+    updatePowerUI();
+  }
+
+  function draw(){
+    ctx.fillStyle = '#071219'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.strokeStyle = 'rgba(255,255,255,0.02)'; ctx.lineWidth = 1;
+    for(let i=1;i<TILE_COUNT;i++){ ctx.beginPath(); ctx.moveTo(i*GRID_SIZE,0); ctx.lineTo(i*GRID_SIZE, canvas.height); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0,i*GRID_SIZE); ctx.lineTo(canvas.width, i*GRID_SIZE); ctx.stroke(); }
+    obstacles.forEach(o => { const cx = o.x * GRID_SIZE + GRID_SIZE/2; const cy = o.y * GRID_SIZE + GRID_SIZE/2; const r = GRID_SIZE*0.42; ctx.beginPath(); ctx.fillStyle = 'rgba(107,79,43,0.95)'; ctx.ellipse(cx, cy, r, r, 0, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 2; ctx.ellipse(cx, cy, r-4, r-4, 0, 0, Math.PI*2); ctx.stroke(); });
+    powerUps.forEach(p => { const px = p.x * GRID_SIZE; const py = p.y * GRID_SIZE;
+      if(p.type === 'coffee'){ ctx.fillStyle = '#8b5a2b'; roundRectFill(px+6, py+8, GRID_SIZE-12, GRID_SIZE-16, 6); ctx.fillRect(px+10, py+6, GRID_SIZE-20, 4); ctx.fillStyle = '#fff'; ctx.font = `${Math.floor(GRID_SIZE*0.5)}px Arial`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('☕', px + GRID_SIZE/2, py + GRID_SIZE/2); }
+      else if(p.type === 'muffin'){ ctx.fillStyle = '#f7b7c4'; roundRectFill(px+6, py+6, GRID_SIZE-12, GRID_SIZE-12, 6); ctx.fillStyle = '#081018'; ctx.font = `${Math.floor(GRID_SIZE*0.5)}px Arial`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🧁', px + GRID_SIZE/2, py + GRID_SIZE/2); }
+    });
+    drawCell(food.x, food.y, food.color); ctx.fillStyle = '#081018'; ctx.font = `${Math.floor(GRID_SIZE*0.58)}px Inter, Arial`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(food.char, food.x*GRID_SIZE + GRID_SIZE/2, food.y*GRID_SIZE + GRID_SIZE/2 + 1);
+    for(let i=0;i<snake.length;i++){ const s = snake[i]; const px = s.x * GRID_SIZE + 1; const py = s.y * GRID_SIZE + 1; const w = GRID_SIZE - 2; const h = GRID_SIZE - 2; ctx.fillStyle = i===0 ? '#f4a261' : '#ffffff'; roundRectFill(px, py, w, h, 6); if(i===0){ ctx.fillStyle = '#081018'; const ex = s.x*GRID_SIZE + GRID_SIZE/2 + (dir.x * GRID_SIZE*0.22); const ey = s.y*GRID_SIZE + GRID_SIZE/2 + (dir.y * GRID_SIZE*0.22); ctx.beginPath(); ctx.ellipse(ex, ey, Math.max(1, GRID_SIZE*0.09), Math.max(1, GRID_SIZE*0.09), 0, 0, Math.PI*2); ctx.fill(); } }
+  }
+
+  function drawCell(x,y,fill,strokeRadius=6){ ctx.fillStyle = fill; const px = x * GRID_SIZE + 1; const py = y * GRID_SIZE + 1; const w = GRID_SIZE - 2; const h = GRID_SIZE - 2; roundRectFill(px, py, w, h, strokeRadius); }
+  function roundRectFill(x, y, width, height, radius){ if (width < 2 * radius) radius = width / 2; if (height < 2 * radius) radius = height / 2; ctx.beginPath(); ctx.moveTo(x + radius, y); ctx.arcTo(x + width, y, x + width, y + height, radius); ctx.arcTo(x + width, y + height, x, y + height, radius); ctx.arcTo(x, y + height, x, y, radius); ctx.arcTo(x, y, x + width, y, radius); ctx.closePath(); ctx.fill(); }
+
+  let accumulatorLocal = 0;
+  function gameLoop(now){ if(!running) return; const dt = (now - lastTick) / 1000; lastTick = now; const coffeeActive = activePowers.coffee && activePowers.coffee > Date.now(); const effSpeed = coffeeActive ? Math.max(2, Math.floor(speed * 0.6)) : speed; const secondsPerStep = 1 / effSpeed; accumulatorLocal += dt; while(accumulatorLocal >= secondsPerStep){ step(); accumulatorLocal -= secondsPerStep; } draw(); requestAnimationFrame(gameLoop); }
+
+  window.addEventListener('keydown', (e) => { const key = e.key; let nd = null; if(key === 'ArrowUp' || key === 'w' || key === 'W') nd = {x:0,y:-1}; if(key === 'ArrowDown' || key === 's' || key === 'S') nd = {x:0,y:1}; if(key === 'ArrowLeft' || key === 'a' || key === 'A') nd = {x:-1,y:0}; if(key === 'ArrowRight' || key === 'd' || key === 'D') nd = {x:1,y:0}; if(nd) { if(!(nd.x === -dir.x && nd.y === -dir.y)){ dir = nd; } if(!running) startGame(); } });
+
+  let touchStart=null;
+  canvas.addEventListener('touchstart', (e) => { if(e.touches.length === 1){ const t = e.touches[0]; touchStart = {x: t.clientX, y: t.clientY}; } }, {passive:true});
+  canvas.addEventListener('touchmove', (e) => { e.preventDefault(); }, {passive:false});
+  canvas.addEventListener('touchend', (e) => { if(!touchStart) return; const t = e.changedTouches[0]; const dx = t.clientX - touchStart.x; const dy = t.clientY - touchStart.y; const absX = Math.abs(dx), absY = Math.abs(dy); const thresh = 20; if(Math.max(absX,absY) > thresh){ let nd; if(absX > absY){ nd = dx > 0 ? {x:1,y:0} : {x:-1,y:0}; } else { nd = dy > 0 ? {x:0,y:1} : {x:0,y:-1}; } if(!(nd.x === -dir.x && nd.y === -dir.y)){ dir = nd; if(!running) startGame(); } } touchStart = null; });
+
+  function startGame(){ try{ audioCtx && audioCtx.resume(); }catch(e){} if(!running){ running=true; lastTick = performance.now(); accumulatorLocal=0; requestAnimationFrame(gameLoop); } if(!mute) try{ startMusic(); }catch(e){} }
+  function pauseGame(){ running=false; }
+  function gameOver(){ running=false; overlay.style.display='flex'; overlayTitle.textContent='Game Over'; overlayMsg.textContent=`Score: ${score}`; sfxBeep(150,0.25,0.14); }
+  function hideOverlay(){ overlay.style.display='none'; }
+  function updateUI(){ scoreEl.textContent = score; levelEl.textContent = level; }
+
+  startBtn.addEventListener('click', ()=>{ if(!running) startGame(); else { initGame(); startGame(); } });
+  pauseBtn.addEventListener('click', ()=>{ if(running){ pauseGame(); pauseBtn.textContent='Resume'; } else { startGame(); pauseBtn.textContent='Pause'; } });
+  muteBtn.addEventListener('click', ()=>{ mute = !mute; muteBtn.textContent = mute ? 'Unmute' : 'Mute'; if(mute) stopMusic(); else startMusic(); });
+  restartBtn.addEventListener('click', ()=>{ initGame(); startGame(); });
+  document.getElementById('shareBtn').addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(`Friends Snake — Score: ${score}`); alert('Score copied to clipboard!'); }catch(e){ alert('Unable to copy; your browser may block clipboard access.'); } });
+
+  function updatePowerUIInterval(){ updatePowerUI(); const now = Date.now(); powerUps = powerUps.filter(p => p.expiresAt > now); }
+  setInterval(updatePowerUIInterval, 300);
+  function initAll(){ scheduleNextPowerSpawn(); initGame(); draw(); fitCanvas(); window.addEventListener('pointerdown', function once(){ try{ audioCtx && audioCtx.resume(); }catch(e){} window.removeEventListener('pointerdown', once); }); }
+  function fitCanvas(){ const container = canvas.parentElement; const maxW = Math.min(container.clientWidth - 10, CANVAS_PX); canvas.style.width = maxW + 'px'; canvas.style.height = maxW + 'px'; }
+  window.addEventListener('resize', fitCanvas);
+
+  // power spawn scheduling
+  function scheduleNextPowerSpawn(){ if(powerSpawnerTimer) clearTimeout(powerSpawnerTimer); powerSpawnerTimer = setTimeout(spawnPowerUp, POWER_SPAWN_INTERVAL + Math.random()*6000); }
+
+  initAll();
+
+  // register service worker from within the app (also included below separately)
+})();
+</script>
+
+<script>
+// Service worker registration
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(() => {
+    console.log('Service Worker registered - Friends Snake PWA');
+  }).catch((e)=>console.warn('SW registration failed', e));
+}
+</script>
+</body>
+</html>
